@@ -197,12 +197,76 @@ fn published_modules(profile : Status[Profile]) -> Html {
 }
 
 ///|
+const CODE_FREQUENCY_BUCKET_DAYS : Int32 = 7
+
+///|
+priv struct CodeFrequencyBucket {
+  start_date : String
+  end_date : String
+  value : Int64
+}
+
+///|
+fn aggregate_code_frequency(data : CodeFrequency) -> Array[CodeFrequencyBucket] {
+  let entries = data.to_array()
+  if entries.is_empty() {
+    return []
+  }
+  entries.sort_by(fn(a, b) { a.0.compare(b.0) })
+  let len = entries.length()
+  let buckets = []
+  let remainder = len % CODE_FREQUENCY_BUCKET_DAYS
+  // Align 7-day buckets to the latest date so the rightmost bar always covers
+  // a full 7-day window when at least 7 days are present.
+  let mut start = 0
+  let mut next_end = if remainder > 0 {
+    remainder
+  } else {
+    CODE_FREQUENCY_BUCKET_DAYS
+  }
+  while start < len {
+    let mut sum = 0L
+    for j in start..<next_end {
+      sum += entries[j].1.to_int64()
+    }
+    buckets.push({
+      start_date: entries[start].0,
+      end_date: entries[next_end - 1].0,
+      value: sum,
+    })
+    start = next_end
+    next_end += CODE_FREQUENCY_BUCKET_DAYS
+  }
+  buckets
+}
+
+///|
+fn format_signed_delta(value : Int64) -> String {
+  if value > 0L {
+    "+\{value}"
+  } else {
+    value.to_string()
+  }
+}
+
+///|
+fn format_bucket_tooltip(bucket : CodeFrequencyBucket) -> String {
+  let delta = format_signed_delta(bucket.value)
+  if bucket.start_date == bucket.end_date {
+    "\{bucket.start_date}: \{delta}"
+  } else {
+    "\{bucket.start_date} ~ \{bucket.end_date}: \{delta}"
+  }
+}
+
+///|
 fn code_frequency(code_frequency : Status[CodeFrequencyResponse]) -> Html {
   match code_frequency {
     Failed(_) => @view.load_failed("code frequency")
     Pending => @view.skeleton_code_frequency()
     Loaded({ data, }) => {
-      if data.length() == 0 {
+      let buckets = aggregate_code_frequency(data)
+      if buckets.is_empty() {
         return div(
           class="my-6 text-sm text-gray-500 dark:text-gray-400",
           "No code frequency data",
@@ -210,84 +274,95 @@ fn code_frequency(code_frequency : Status[CodeFrequencyResponse]) -> Html {
       }
 
       // find max absolute value for symmetric scaling
-      let mut max_abs = 1
-      for v in data.values() {
-        let abs_v = if v < 0 { -v } else { v }
+      let mut max_abs = 1L
+      for bucket in buckets {
+        let abs_v = if bucket.value < 0L { -bucket.value } else { bucket.value }
         if abs_v > max_abs {
           max_abs = abs_v
         }
       }
-      let bars = data
-        .to_array()
-        .map(fn(entry) {
-          let (date_raw, value) = entry
-          let date_label = suffix_after_n_chars_or(date_raw, 5, date_raw)
-          let abs_v = if value < 0 { -value } else { value }
-          // target max bar segment height (one side) = 70px (leave padding)
-          let h = if value == 0 { 2 } else { (abs_v * 70 / max_abs).max(3) }
-          let color = if value > 0 {
-            "bg-green-500"
-          } else if value < 0 {
-            "bg-red-500"
-          } else {
-            "bg-gray-400 dark:bg-gray-700"
-          }
-          let bar = if value == 0 {
-            // small line on baseline
+      let bars = buckets.map(fn(bucket) {
+        let value = bucket.value
+        let date_label = suffix_after_n_chars_or(
+          bucket.end_date,
+          5,
+          bucket.end_date,
+        )
+        let abs_v = if value < 0L { -value } else { value }
+        // target max bar segment height (one side) = 70px (leave padding)
+        let h = if value == 0L {
+          2
+        } else {
+          (abs_v * 70L / max_abs).to_int().max(3)
+        }
+        let color = if value > 0L {
+          "bg-green-500"
+        } else if value < 0L {
+          "bg-red-500"
+        } else {
+          "bg-gray-400 dark:bg-gray-700"
+        }
+        let bar = if value == 0L {
+          // small line on baseline
+          div(
+            class="absolute inset-x-0 h-[2px] -translate-y-1/2 top-1/2 bg-gray-400 dark:bg-gray-700 rounded",
+            nothing,
+          )
+        } else if value > 0L {
+          // grow upward from baseline
+          div(
+            class="\{color} absolute inset-x-0 rounded-t-sm",
+            style=["height:\{h}px;", "bottom:50%;"],
+            nothing,
+          )
+        } else {
+          // grow downward from baseline
+          div(
+            class="\{color} absolute inset-x-0 rounded-b-sm",
+            style=["height:\{h}px;", "top:50%;"],
+            nothing,
+          )
+        }
+        let value_class = if value > 0L {
+          "text-green-600 dark:text-green-300"
+        } else if value < 0L {
+          "text-red-600 dark:text-red-400"
+        } else {
+          "text-gray-500 dark:text-gray-400"
+        }
+        div(
+          class="flex flex-col items-center flex-1 min-w-10 pb-1 rounded-md hover:bg-gray-100/60 dark:hover:bg-zinc-800/40 transition-colors",
+          title=format_bucket_tooltip(bucket),
+        ) <| [
+          // graph area
+          div(class="relative h-40 w-4 sm:w-5") <| [
+            // baseline
             div(
-              class="absolute left-0 right-0 h-[2px] -translate-y-1/2 top-1/2 bg-gray-400 dark:bg-gray-700 rounded",
+              class="absolute left-0 right-0 top-1/2 h-px bg-gray-300 dark:bg-gray-800",
               nothing,
-            )
-          } else if value > 0 {
-            // grow upward from baseline
-            div(
-              class="\{color} absolute w-4 sm:w-6",
-              style=["height:\{h}px;", "bottom:50%;"],
-              nothing,
-            )
-          } else {
-            // grow downward from baseline
-            div(
-              class="\{color} absolute w-4 sm:w-6",
-              style=["height:\{h}px;", "top:50%;"],
-              nothing,
-            )
-          }
-          let class = if value > 0 {
-            "text-green-600 dark:text-green-300"
-          } else if value < 0 {
-            "text-red-600 dark:text-red-400"
-          } else {
-            "text-gray-500 dark:text-gray-400"
-          }
-          div(class="flex flex-col items-center flex-shrink-0 w-8 sm:w-10") <| [
-            // graph area
-            div(class="relative h-40 w-4 sm:w-6") <| [
-              // baseline
-              div(
-                class="absolute left-0 right-0 top-1/2 h-px bg-gray-300 dark:bg-gray-800",
-                nothing,
-              ),
-              bar,
-            ],
-            // value
-            span(class="text-[8px] sm:text-[10px] mt-1 font-mono \{class}") <| [
-              text(if value > 0 { "+\{value}" } else { value.to_string() }),
-            ],
-            // date
-            span(
-              class="text-[8px] sm:text-[10px] mt-0.5 text-gray-700 dark:text-slate-300",
-              date_label,
             ),
-          ]
-        })
+            bar,
+          ],
+          // value
+          span(
+            class="text-[9px] sm:text-[10px] mt-1 font-mono whitespace-nowrap \{value_class}",
+          ) <| [
+            text(format_signed_delta(value)),
+          ],
+          // date
+          span(
+            class="text-[9px] sm:text-[10px] mt-0.5 whitespace-nowrap text-gray-700 dark:text-slate-300",
+            date_label,
+          ),
+        ]
+      })
       div(class="animate-fade-in") <| [
         h2(
           class="text-2xl font-semibold mb-6 text-gray-800 dark:text-slate-200",
           "Code Frequency",
         ),
         div(
-          class="bg-white dark:bg-zinc-900 rounded-xl border px-4 sm:px-6 lg:px-10 pb-6 pt-6 sm:pt-8 lg:pt-10",
+          class="bg-white dark:bg-zinc-900 rounded-xl border px-4 sm:px-6 lg:px-8 pb-6 pt-6 sm:pt-8 lg:pt-10",
         ) <| [
           // grid background
           div(class="relative overflow-hidden") <| [
@@ -315,16 +390,14 @@ fn code_frequency(code_frequency : Status[CodeFrequencyResponse]) -> Html {
                 nothing,
               ),
             ],
-            div(
-              class="flex items-end overflow-x-auto gap-1 sm:gap-2 lg:gap-3 pb-2",
-            ) <| [
-              div(class="flex items-end gap-2") <| [
-                ..bars,
-                div(id="right", nothing),
-              ],
+            div(class="overflow-x-auto pb-2") <| [
+              div(
+                class="flex items-end justify-between gap-1 min-w-max w-full",
+                bars,
+              ),
             ],
           ],
-          div(class="flex flex-wrap gap-2 sm:gap-4 mt-4 text-xs") <| [
+          div(class="flex flex-wrap items-center gap-2 sm:gap-4 mt-4 text-xs") <| [
             div(class="flex items-center") <| [
               div(class="bg-green-500 w-4 h-2 rounded-sm mr-1", nothing),
               text("Added"),
@@ -340,6 +413,10 @@ fn code_frequency(code_frequency : Status[CodeFrequencyResponse]) -> Html {
               ),
               text("No Change"),
             ],
+            span(
+              class="ml-auto text-gray-500 dark:text-gray-400",
+              "7-day intervals",
+            ),
           ],
         ],
       ]
@@ -353,7 +430,7 @@ pub fn user_page(username : String, app_actions~ : Val[Html]) -> Val[Html] {
     @http.get("/api/v0/user/\{username}").expect_json(inject)
   })
   let today = @util.utc_date_days_ago(0)
-  let start_date = @util.utc_date_days_ago(120)
+  let start_date = @util.utc_date_days_ago(125)
   let frequency_resource : @rabbita.Resource[CodeFrequencyResponse] = @rabbita.create_resource(inject => {
       @http.get(
         "/api/v0/user/\{username}/code-frequency?start_date=\{start_date}&end_date=\{today}",

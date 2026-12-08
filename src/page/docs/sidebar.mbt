@@ -271,14 +271,14 @@ fn docs_sidebar(
 ) -> Val[Html] {
   let version_selector = module_version_select(manifest, resolved)
   let (model, emit) = @rabbita.create_state(
-    { sidebar_collapsed: @immut/sorted_set.new(), sidebar_fab: false, },
+    { sidebar_collapsed: @immut/sorted_set.empty(), sidebar_fab: false, },
     update=(model, msg, _emit) => {
       match msg {
         ToggleSidebarItem(id) => {
           let sidebar_collapsed = if model.sidebar_collapsed.contains(id) {
             model.sidebar_collapsed.remove(id)
           } else {
-            model.sidebar_collapsed.add(id)
+            model.sidebar_collapsed.insert(id)
           }
           ({ ..model, sidebar_collapsed, }, none)
         }
@@ -292,7 +292,7 @@ fn docs_sidebar(
                 ) {
                 model.sidebar_collapsed.remove(Group(id))
               } else {
-                model.sidebar_collapsed.add(Group(id))
+                model.sidebar_collapsed.insert(Group(id))
               }
               ({ ..model, sidebar_collapsed, }, none)
             }
@@ -349,7 +349,8 @@ fn docs_sidebar(
           ) -> SortedSet[ItemTarget] {
             items.fold(init=set, fn(s, item) {
               match item {
-                Node(id~, _, children) => collect_node_ids(children, s.add(id))
+                Node(id~, _, children) =>
+                  collect_node_ids(children, s.insert(id))
                 _ => s
               }
             })
@@ -362,7 +363,7 @@ fn docs_sidebar(
           ({ ..model, sidebar_collapsed, }, none)
         }
         CollapseAllSidebar =>
-          ({ ..model, sidebar_collapsed: @immut/sorted_set.new(), }, none)
+          ({ ..model, sidebar_collapsed: @immut/sorted_set.empty(), }, none)
         ToggleSidebarFab => {
           let sidebar_fab = !model.sidebar_fab
           ({ ..model, sidebar_fab, }, none)

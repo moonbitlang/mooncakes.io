@@ -21,12 +21,12 @@ priv struct FoldedState {
 
 ///|
 fn FoldedState::new() -> FoldedState {
-  { set: @immut/sorted_set.new(), card_mode: Expanded, }
+  { set: @immut/sorted_set.empty(), card_mode: Expanded, }
 }
 
 ///|
 fn FoldedState::add(self : FoldedState, id : String) -> FoldedState {
-  { ..self, set: self.set.add(id), }
+  { ..self, set: self.set.insert(id), }
 }
 
 ///|

@@ -62,7 +62,7 @@ test "dummy test to suppress unused trait implementation warning" {
       values: [],
       misc: [],
     }),
-    childs: @immut/sorted_map.new(),
+    childs: @immut/sorted_map.empty(),
   }
   ignore(Repr(moduleIndex))
 }

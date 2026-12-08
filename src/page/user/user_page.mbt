@@ -390,9 +390,9 @@ fn code_frequency(code_frequency : Status[CodeFrequencyResponse]) -> Html {
                 nothing,
               ),
             ],
-            div(class="overflow-x-auto pb-2") <| [
+            div(class="flex flex-row-reverse overflow-x-auto pb-2") <| [
               div(
-                class="flex items-end justify-between gap-1 min-w-max w-full",
+                class="flex items-end justify-between gap-1 min-w-max w-full shrink-0",
                 bars,
               ),
             ],

@@ -1234,7 +1234,7 @@ fn settings_page() -> Val[Html] {
     ]),
     "Use an API token with the MoonBit build system to publish your packages. Keep tokens private.",
   )
-  settings.view2(token_help, (model, token_help) => {
+  settings.view(model => {
     let username = value_string(model.user, "username")
     if username == "" {
       return div(class="mx-auto max-w-md py-12 text-center") <| [

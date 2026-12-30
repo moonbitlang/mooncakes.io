@@ -1,28 +1,30 @@
 ///|
 fn docs_search_button() -> Val[Html] {
-  @rui.tooltip(
-    id="docs-api-search-tooltip",
-    trigger_variant=Ghost,
-    trigger_size=Icon,
-    trigger_attrs=@html.Attrs::build()
-      .aria_label("Find API")
-      .aria_keyshortcuts("/"),
-    trigger_style=["font-family:inherit"],
-    content_style=["font-family:inherit"],
-    delay=250,
-    side=Bottom,
-    align=End,
-    side_offset=8,
-    on_trigger_click=@dialog.show("search-panel"),
-    img(
-      class="w-4 h-4 ui-icon",
-      src=@config.asset_url("/icons/lucide/funnel.svg"),
-      alt="",
+  Val::constant(
+    @rui.tooltip(
+      id="docs-api-search-tooltip",
+      trigger_variant=Ghost,
+      trigger_size=Icon,
+      trigger_attrs=@html.Attrs::build()
+        .aria_label("Find API")
+        .aria_keyshortcuts("/"),
+      trigger_style=["font-family:inherit"],
+      content_style=["font-family:inherit"],
+      delay=250,
+      side=Bottom,
+      align=End,
+      side_offset=8,
+      on_trigger_click=@dialog.show("search-panel"),
+      img(
+        class="w-4 h-4 ui-icon",
+        src=@config.asset_url("/icons/lucide/funnel.svg"),
+        alt="",
+      ),
+      span(class="flex items-center gap-3") <| [
+        text("Find API in this module"),
+        @rui.kbd(attrs=@html.Attrs::build().aria_hidden("true"), "/"),
+      ],
     ),
-    span(class="flex items-center gap-3") <| [
-      text("Find API in this module"),
-      @rui.kbd(attrs=@html.Attrs::build().aria_hidden("true"), "/"),
-    ],
   )
 }
 

@@ -39,18 +39,20 @@ fn card_mode_toggle(
         @config.asset_url("/icons/lucide/list-chevrons-up-down.svg"),
       )
   }
-  @rui.tooltip(
-    id="docs-card-mode-tooltip",
-    trigger_variant=Ghost,
-    trigger_size=Icon,
-    trigger_attrs=@html.Attrs::build().aria_label(label),
-    disabled~,
-    delay=250,
-    side=Bottom,
-    align=End,
-    side_offset=8,
-    on_trigger_click=click(next_mode),
-    img(class="ui-icon h-4 w-4", src=icon, alt=""),
-    label,
+  Val::constant(
+    @rui.tooltip(
+      id="docs-card-mode-tooltip",
+      trigger_variant=Ghost,
+      trigger_size=Icon,
+      trigger_attrs=@html.Attrs::build().aria_label(label),
+      disabled~,
+      delay=250,
+      side=Bottom,
+      align=End,
+      side_offset=8,
+      on_trigger_click=click(next_mode),
+      img(class="ui-icon h-4 w-4", src=icon, alt=""),
+      label,
+    ),
   )
 }

@@ -11,7 +11,7 @@ import {
 }
 
 import {
-  "moonbitlang/async",
+  "moonbitlang/core/async",
 } for "wbtest"
 
 // Async is required by the SSR tests, which are excluded on JavaScript.

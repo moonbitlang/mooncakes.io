@@ -69,10 +69,11 @@ let setting_request : @cmd.Op = @cmd.Op()
         if http_method != Get {
           headers["Content-Type"] = "application/json"
         }
-        let data = if http_method == Get { "" } else { body.stringify() }
-        let (response, body) = @async_http.request(
-          url, http_method, headers, data,
-        )
+        let (response, body) = if http_method == Get {
+          @async_http.get(url, headers~)
+        } else {
+          @async_http.request_json(http_method, url, body, headers~)
+        }
         on_response(response.code, body.json())
       }) catch {
         _ =>
